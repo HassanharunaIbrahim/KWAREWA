@@ -1,0 +1,29 @@
+{% extends "marketplace/base.html" %}
+
+{% block title %}Payment status | KWAREWA{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+    <h1>Payment status</h1>
+
+    <p>Order reference: <strong>{{ order.reference }}</strong></p>
+    <p>Item: {{ order.listing_title }}</p>
+    <p>Amount: ₦{{ order.amount|floatformat:2 }}</p>
+
+    {% if order.status == "paid" %}
+        <div class="notice">Payment received. Keep this page or your order reference as your receipt.</div>
+    {% elif order.status == "pending" %}
+        <div class="notice">We have not received confirmation from Paystack yet. Refresh this page in a minute.</div>
+    {% else %}
+        <div class="notice">The payment was not completed. You can try again from the listing.</div>
+    {% endif %}
+
+    <p class="safety">
+        Meet in a safe place and check the item before you hand over anything beyond the agreed payment.
+    </p>
+
+    {% if order.listing_id %}
+        <p><a href="{% url 'listing_detail' order.listing_id %}">Back to the listing</a></p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,13 +1,14 @@
 from django.urls import path
 
-from . import views
+from . import payment_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("listing/<int:listing_id>/", views.listing_detail, name="listing_detail"),
     path("listing/<int:listing_id>/report/", views.report_listing, name="report_listing"),
-    path("report/thanks/", views.report_thanks, name="report_thanks"),
     path("listing/<int:listing_id>/save/", views.toggle_favorite, name="toggle_favorite"),
+    path("listing/<int:listing_id>/buy/", payment_views.buy_listing, name="buy_listing"),
+    path("report/thanks/", views.report_thanks, name="report_thanks"),
     path("saved/", views.favorites, name="favorites"),
     path("rules/", views.rules, name="rules"),
     path("privacy/", views.privacy, name="privacy"),
@@ -22,6 +23,9 @@ urlpatterns = [
     path("my-listings/<int:listing_id>/photos/<int:image_id>/delete/", views.delete_photo, name="delete_photo"),
     path("my-listings/<int:listing_id>/sold/", views.close_listing, name="close_listing"),
     path("my-listings/<int:listing_id>/delete/", views.delete_listing, name="delete_listing"),
+    # Payments
+    path("payments/callback/", payment_views.payment_callback, name="payment_callback"),
+    path("payments/webhook/", payment_views.paystack_webhook, name="paystack_webhook"),
     # Installable app support
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="service_worker"),

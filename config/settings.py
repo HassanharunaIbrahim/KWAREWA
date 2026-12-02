@@ -8,6 +8,7 @@ Secrets and environment-specific values are read from environment variables
 import os
 import sys
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import dj_database_url
@@ -161,26 +162,27 @@ if not TESTING:
     SILENCED_SYSTEM_CHECKS = ["axes.W006"]      # we lock by username on purpose
 
 
-# Email: console output while developing, SMTP when DEBUG is off
+# Email: printed to the console while developing, sent through SMTP when DEBUG is off
 if DEBUG:
-    MAILERS = {
-        "default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"},
-    }
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 else:
-    MAILERS = {
-        "default": {
-            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-            "OPTIONS": {
-                "host": os.environ.get("EMAIL_HOST", "localhost"),
-                "port": int(os.environ.get("EMAIL_PORT", "587")),
-                "use_tls": env_bool("EMAIL_USE_TLS", True),
-                "username": os.environ.get("EMAIL_HOST_USER", ""),
-                "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
-            },
-        },
-    }
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "KWAREWA <noreply@localhost>")
+
+
+# Payments (Paystack). Keys come from environment variables, never from code.
+# Use sk_test_ keys until the legal review is complete.
+PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
+# KWAREWA's commission per order, as a percentage (for example 5 for 5%).
+PAYSTACK_COMMISSION_PERCENT = Decimal(os.environ.get("PAYSTACK_COMMISSION_PERCENT", "0"))
+# Who pays Paystack's fee on each sale: "account" (KWAREWA) or "subaccount" (the seller).
+PAYSTACK_FEE_BEARER = os.environ.get("PAYSTACK_FEE_BEARER", "account")
 
 
 # Logging: send warnings and errors to the console / host logs

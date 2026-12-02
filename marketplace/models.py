@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
@@ -107,13 +109,10 @@ class Listing(models.Model):
         max_length=20, blank=True, validators=[phone_validator]
     )
     condition = models.CharField(
-        max_length=10, choices=Condition.choices, default=Condition.NEW
+        max_length=10, choices=Condition.choices, blank=True, default=""
     )
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING
-    )
-    condition = models.CharField(
-        max_length=10, choices=Condition.choices, blank=True, default=""
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -291,6 +290,92 @@ class Favorite(models.Model):
 
     def __str__(self):
         return f"{self.user} saved {self.listing.title}"
+
+
+class SellerPayout(models.Model):
+    """A seller's Paystack subaccount. Staff create it after checking the seller's bank account."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="payout_account",
+    )
+    business_name = models.CharField(max_length=150)
+    subaccount_code = models.CharField(
+        max_length=64,
+        unique=True,
+        validators=[RegexValidator(r"^ACCT_[A-Za-z0-9]+$", "Must look like ACCT_xxxxxxxx.")],
+    )
+    bank_name = models.CharField(max_length=100)
+    account_last4 = models.CharField(max_length=4)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.business_name} ({self.subaccount_code})"
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting payment"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Payment failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    reference = models.CharField(max_length=64, unique=True)
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="orders_bought",
+    )
+    seller = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="orders_sold",
+    )
+    listing = models.ForeignKey(
+        Listing,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="orders",
+    )
+    # Snapshots: the order keeps the price and title it was created with.
+    listing_title = models.CharField(max_length=200)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    commission = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    currency = models.CharField(max_length=3, default="NGN")
+    subaccount_code = models.CharField(max_length=64)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    paystack_transaction_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} ({self.get_status_display()})"
+
+    @property
+    def amount_kobo(self):
+        return int(self.amount * 100)
+
+
+class WebhookEvent(models.Model):
+    """A record of each payment webhook we processed. Stores no customer details."""
+
+    event_key = models.CharField(max_length=200, unique=True)
+    event_type = models.CharField(max_length=60)
+    reference = models.CharField(max_length=64, blank=True)
+    outcome = models.CharField(max_length=200, blank=True)
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.event_type} {self.reference}: {self.outcome}"
 
 
 @receiver(post_delete, sender=ListingImage)
