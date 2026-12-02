@@ -76,6 +76,10 @@ class Listing(models.Model):
         ACTIVE = "active", "Active"
         CLOSED = "closed", "Closed / sold"
 
+    class Condition(models.TextChoices):
+        NEW = "new", "New"
+        USED = "used", "Used"
+
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -102,8 +106,14 @@ class Listing(models.Model):
     contact_whatsapp = models.CharField(
         max_length=20, blank=True, validators=[phone_validator]
     )
+    condition = models.CharField(
+        max_length=10, choices=Condition.choices, default=Condition.NEW
+    )
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING
+    )
+    condition = models.CharField(
+        max_length=10, choices=Condition.choices, blank=True, default=""
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

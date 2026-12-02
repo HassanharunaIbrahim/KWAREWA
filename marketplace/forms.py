@@ -29,6 +29,7 @@ class ListingForm(forms.ModelForm):
             "listing_type",
             "category",
             "description",
+            "condition",
             "price",
             "state",
             "location",
@@ -37,6 +38,7 @@ class ListingForm(forms.ModelForm):
         ]
         labels = {
             "listing_type": "Type",
+            "condition": "Condition (products only)",
             "state": "State",
             "location": "Area or town",
             "contact_phone": "Phone number",
@@ -44,6 +46,7 @@ class ListingForm(forms.ModelForm):
             "price": "Price (₦)",
         }
         help_texts = {
+            "condition": "Choose New or Used for a product. Leave empty for a service.",
             "state": "The Nigerian state where the item or service is available.",
             "location": "For example: Samaru, Zaria",
             "contact_phone": "Digits only with country code, e.g. 2348012345678.",
@@ -56,6 +59,15 @@ class ListingForm(forms.ModelForm):
             "contact_phone": forms.TextInput(attrs={"placeholder": "2348012345678"}),
             "contact_whatsapp": forms.TextInput(attrs={"placeholder": "2348012345678"}),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        listing_type = cleaned.get("listing_type")
+        if listing_type == "product" and not cleaned.get("condition"):
+            self.add_error("condition", "Please choose New or Used for a product.")
+        if listing_type == "service":
+            cleaned["condition"] = ""
+        return cleaned
 
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")

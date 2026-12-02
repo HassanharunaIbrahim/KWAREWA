@@ -759,3 +759,36 @@ class PasswordResetTests(TestCase):
             },
         )
         self.assertFalse(get_user_model().objects.filter(username="second").exists())
+
+class ConditionTests(BaseTestCase):
+    def data(self, **extra):
+        data = {
+            "title": "Used phone",
+            "listing_type": "product",
+            "category": self.category.id,
+            "description": "Some text",
+            "price": "50000",
+            "state": "kaduna",
+            "location": "Zaria",
+            "contact_phone": "2348012345678",
+            "contact_whatsapp": "",
+        }
+        data.update(extra)
+        return data
+
+    def test_product_needs_a_condition(self):
+        self.client.login(username="owner", password=PASSWORD)
+        self.client.post(reverse("add_listing"), self.data())
+        self.assertEqual(Listing.objects.filter(owner=self.owner).count(), 0)
+
+    def test_product_is_saved_with_its_condition(self):
+        self.client.login(username="owner", password=PASSWORD)
+        self.client.post(reverse("add_listing"), self.data(condition="used"))
+        self.assertEqual(Listing.objects.get(owner=self.owner).condition, "used")
+
+    def test_service_condition_is_cleared(self):
+        self.client.login(username="owner", password=PASSWORD)
+        self.client.post(
+            reverse("add_listing"), self.data(listing_type="service", condition="used")
+        )
+        self.assertEqual(Listing.objects.get(owner=self.owner).condition, "")
