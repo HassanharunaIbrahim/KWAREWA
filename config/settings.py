@@ -6,6 +6,8 @@ Secrets and environment-specific values are read from environment variables
 """
 
 import os
+import sys
+from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
@@ -139,6 +141,24 @@ MEDIA_ROOT = BASE_DIR / "media"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
+
+
+# Login protection (django-axes): block repeated wrong passwords.
+# Switched off while running "manage.py test", because Django's test login
+# does not send the request object that axes needs.
+TESTING = "test" in sys.argv
+if not TESTING:
+    INSTALLED_APPS += ["axes"]
+    AUTHENTICATION_BACKENDS = [
+        "axes.backends.AxesStandaloneBackend",
+        "django.contrib.auth.backends.ModelBackend",
+    ]
+    MIDDLEWARE += ["axes.middleware.AxesMiddleware"]  # must stay last
+    AXES_FAILURE_LIMIT = 5                      # 5 wrong tries
+    AXES_COOLOFF_TIME = timedelta(minutes=30)   # then blocked for 30 minutes
+    AXES_LOCKOUT_PARAMETERS = ["username"]
+    AXES_RESET_ON_SUCCESS = True                # a correct login clears the count
+    SILENCED_SYSTEM_CHECKS = ["axes.W006"]      # we lock by username on purpose
 
 
 # Email: console output while developing, SMTP when DEBUG is off
