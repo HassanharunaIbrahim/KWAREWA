@@ -9,6 +9,18 @@
         <p>Manage what you have published on KWAREWA.</p>
     </div>
 
+    <div class="notice">
+        {% if user.payout_account.is_active %}
+            <strong>Online payment: active.</strong>
+            Buyers can pay for your products through Paystack.
+            <a href="{% url 'payout_setup' %}">View payout details</a>.
+        {% else %}
+            <strong>Online payment: not set up.</strong>
+            Buyers cannot pay you online yet.
+            <a href="{% url 'payout_setup' %}">Get paid online</a>.
+        {% endif %}
+    </div>
+
     <div class="my-list">
         {% for listing in listings %}
         <article class="my-item">
@@ -23,6 +35,17 @@
             <div>
                 <h3>{{ listing.title }}<span class="status {{ listing.status }}">{{ listing.get_status_display }}</span></h3>
                 <div class="sub">{{ listing.get_listing_type_display }} &middot; {{ listing.category }} &middot; {{ listing.location }}</div>
+                {% if listing.listing_type == "product" %}
+                    <div class="sub">
+                        {% if not listing.price or not listing.condition %}
+                            Add a price and a condition to allow online payment.
+                        {% elif not user.payout_account.is_active %}
+                            Buy online: waiting for payout setup.
+                        {% elif listing.status == "active" %}
+                            Buy online: on.
+                        {% endif %}
+                    </div>
+                {% endif %}
             </div>
 
             <div class="my-actions">

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import SellerPayout
+from .models import Category, Listing, SellerPayout
 from .payments import PaystackError
 
 PASSWORD = "Pass12345!x"
@@ -111,3 +111,67 @@ class PayoutSetupTests(TestCase):
         response = self.client.get(reverse("payout_setup"))
         self.assertContains(response, "Online payments are set up")
         self.assertNotContains(response, 'name="bank_code"')
+
+
+class SellerPagesTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.seller = User.objects.create_user("seller", password=PASSWORD)
+        self.category = Category.objects.create(name="Phones", slug="phones")
+        self.client.login(username="seller", password=PASSWORD)
+
+    def make_product(self, **kwargs):
+        data = dict(
+            owner=self.seller,
+            title="Old phone",
+            listing_type=Listing.ListingType.PRODUCT,
+            category=self.category,
+            description="Works well",
+            location="Zaria",
+            state="kaduna",
+            contact_phone="2348012345678",
+            price="5000.00",
+            condition="used",
+            status=Listing.Status.ACTIVE,
+        )
+        data.update(kwargs)
+        return Listing.objects.create(**data)
+
+    def add_payout(self):
+        return SellerPayout.objects.create(
+            user=self.seller,
+            business_name="Seller Shop",
+            subaccount_code="ACCT_seller123",
+            bank_name="GTBank",
+            account_last4="1234",
+        )
+
+    def test_publish_page_invites_seller_to_get_paid_when_not_ready(self):
+        response = self.client.get(reverse("add_listing"))
+        self.assertContains(response, "Want buyers to pay online?")
+
+    def test_publish_page_confirms_when_payout_is_active(self):
+        self.add_payout()
+        response = self.client.get(reverse("add_listing"))
+        self.assertContains(response, "Online payment is on for your account.")
+
+    def test_my_listings_says_not_set_up(self):
+        response = self.client.get(reverse("my_listings"))
+        self.assertContains(response, "Online payment: not set up")
+
+    def test_my_listings_says_active_when_payout_exists(self):
+        self.add_payout()
+        response = self.client.get(reverse("my_listings"))
+        self.assertContains(response, "Online payment: active")
+
+    def test_product_without_condition_gets_a_hint(self):
+        self.add_payout()
+        self.make_product(condition="", price=None)
+        response = self.client.get(reverse("my_listings"))
+        self.assertContains(response, "Add a price and a condition to allow online payment.")
+
+    def test_product_is_marked_buy_online_when_ready(self):
+        self.add_payout()
+        self.make_product()
+        response = self.client.get(reverse("my_listings"))
+        self.assertContains(response, "Buy online: on.")

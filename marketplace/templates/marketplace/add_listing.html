@@ -6,7 +6,20 @@
 <div class="wrap page">
     <div class="page-head">
         <h1>Publish a listing</h1>
-        <p>Tell people in Zaria what you offer. Add a clear photo to get more calls.</p>
+        <p>Tell people what you offer. Add a clear photo to get more calls.</p>
+    </div>
+
+    <div class="notice">
+        {% if user.payout_account.is_active %}
+            <strong>Online payment is on for your account.</strong>
+            Products you publish with a price and a condition (New or Used) can be bought online through Paystack.
+            Services are always arranged directly with the buyer.
+        {% else %}
+            <strong>Want buyers to pay online?</strong>
+            Products with a price and a condition can be bought online once you connect a bank account.
+            Services are always arranged directly with the buyer.
+            <a href="{% url 'payout_setup' %}">Get paid online</a>.
+        {% endif %}
     </div>
 
     <form class="form-card" method="post" enctype="multipart/form-data">
