@@ -244,6 +244,17 @@ class InfoPageTests(TestCase):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
+    def test_help_page_does_not_say_payments_are_not_handled(self):
+        response = self.client.get(reverse("help"))
+        self.assertNotContains(response, "do not handle payments")
+        self.assertContains(response, "Buy now and pay with Paystack")
+
+    def test_rules_page_does_not_tell_buyers_to_pay_only_after_inspection(self):
+        response = self.client.get(reverse("rules"))
+        self.assertNotContains(response, "Never pay before you see")
+        self.assertContains(response, "Online payments")
+
+
 
 class ContactTests(BaseTestCase):
     def message_data(self):
