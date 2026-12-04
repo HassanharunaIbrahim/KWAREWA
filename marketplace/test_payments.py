@@ -215,3 +215,17 @@ class PaymentTests(TestCase):
         self.client.login(username="seller", password=PASSWORD)
         response = self.client.get(reverse("payment_callback"), {"reference": order.reference})
         self.assertEqual(response.status_code, 404)
+
+    def test_buy_button_shown_when_seller_is_ready(self):
+        listing = self.product()
+        self.client.login(username="buyer", password=PASSWORD)
+        response = self.client.get(reverse("listing_detail", args=[listing.id]))
+        self.assertContains(response, "Buy now and pay with Paystack")
+
+    def test_buy_button_hidden_when_seller_has_no_payout(self):
+        self.payout.is_active = False
+        self.payout.save()
+        listing = self.product()
+        self.client.login(username="buyer", password=PASSWORD)
+        response = self.client.get(reverse("listing_detail", args=[listing.id]))
+        self.assertNotContains(response, "Buy now and pay with Paystack")

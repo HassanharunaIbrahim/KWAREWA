@@ -88,15 +88,15 @@
                 {% endif %}
             {% endif %}
 
-            {% if listing.status == "active" and not is_owner and listing.listing_type == "product" and listing.condition and listing.price %}
+            {% if listing.status == "active" and not is_owner and listing.listing_type == "product" and listing.condition and listing.price and listing.owner.payout_account.is_active %}
                 <div class="buy-box">
                     {% if user.is_authenticated %}
                         <form method="post" action="{% url 'buy_listing' listing.id %}" class="buy-form">
                             {% csrf_token %}
-                            <button type="submit" class="btn">Buy now and pay with Paystack</button>
+                            <button type="submit" class="btn buy-btn">Buy now and pay with Paystack</button>
                         </form>
                     {% else %}
-                        <p><a class="btn" href="{% url 'login' %}?next={% url 'listing_detail' listing.id %}">Log in to buy this item</a></p>
+                        <a class="btn buy-btn" href="{% url 'login' %}?next={% url 'listing_detail' listing.id %}">Log in to buy this item</a>
                     {% endif %}
                     <p class="small-note">
                         Online payment goes directly to the seller. Refunds are handled case by case.
