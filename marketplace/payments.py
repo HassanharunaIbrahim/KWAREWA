@@ -30,8 +30,14 @@ def new_reference():
 
 
 def commission_for(amount):
+    """KWAREWA's commission on one sale: a percentage of the price, never less than the minimum,
+    and never more than the price itself, so the seller can't end up with a negative amount."""
     percent = Decimal(str(settings.PAYSTACK_COMMISSION_PERCENT))
-    return (amount * percent / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    minimum = Decimal(str(settings.PAYSTACK_MINIMUM_COMMISSION))
+    percentage_amount = (amount * percent / Decimal("100")).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    return min(max(percentage_amount, minimum), amount)
 
 
 def _secret_key():

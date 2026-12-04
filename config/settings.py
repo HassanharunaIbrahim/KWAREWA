@@ -179,11 +179,11 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "KWAREWA <noreply@loca
 # Payments (Paystack). Keys come from environment variables, never from code.
 # Use sk_test_ keys until the legal review is complete.
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
-# KWAREWA's commission per order, as a percentage (for example 5 for 5%).
-PAYSTACK_COMMISSION_PERCENT = Decimal(os.environ.get("PAYSTACK_COMMISSION_PERCENT", "0"))
-# Who pays Paystack's fee on each sale: "account" (KWAREWA) or "subaccount" (the seller).
-PAYSTACK_FEE_BEARER = os.environ.get("PAYSTACK_FEE_BEARER", "account")
-
+# KWAREWA's commission on each online sale: a percentage of the item price, with a minimum per order.
+PAYSTACK_COMMISSION_PERCENT = Decimal(os.environ.get("PAYSTACK_COMMISSION_PERCENT", "5"))
+PAYSTACK_MINIMUM_COMMISSION = Decimal(os.environ.get("PAYSTACK_MINIMUM_COMMISSION", "200"))
+# "subaccount" means the seller pays Paystack's fee. "account" would mean KWAREWA pays it.
+PAYSTACK_FEE_BEARER = os.environ.get("PAYSTACK_FEE_BEARER", "subaccount")
 
 # Logging: send warnings and errors to the console / host logs
 LOGGING = {

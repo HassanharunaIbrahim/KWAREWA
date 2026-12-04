@@ -18,7 +18,8 @@ SECRET = "sk_test_unit_tests_only"
 @override_settings(
     PAYSTACK_SECRET_KEY=SECRET,
     PAYSTACK_COMMISSION_PERCENT=Decimal("5"),
-    PAYSTACK_FEE_BEARER="account",
+    PAYSTACK_MINIMUM_COMMISSION=Decimal("200"),
+    PAYSTACK_FEE_BEARER="subaccount",
 )
 class PaymentTests(TestCase):
     @classmethod
@@ -126,7 +127,7 @@ class PaymentTests(TestCase):
         order = Order.objects.get()
         self.assertEqual(order.status, Order.Status.PENDING)
         self.assertEqual(order.amount, Decimal("1000.00"))
-        self.assertEqual(order.commission, Decimal("50.00"))
+        self.assertEqual(order.commission, Decimal("200.00"))
         self.assertEqual(order.subaccount_code, "ACCT_test123")
 
     @patch("marketplace.payment_views.initialize_transaction")
@@ -229,3 +230,22 @@ class PaymentTests(TestCase):
         self.client.login(username="buyer", password=PASSWORD)
         response = self.client.get(reverse("listing_detail", args=[listing.id]))
         self.assertNotContains(response, "Buy now and pay with Paystack")
+
+
+    def test_commission_is_percentage_when_above_minimum(self):
+        from .payments import commission_for
+
+        with self.settings(
+            PAYSTACK_COMMISSION_PERCENT=Decimal("5"),
+            PAYSTACK_MINIMUM_COMMISSION=Decimal("200"),
+        ):
+            self.assertEqual(commission_for(Decimal("20000.00")), Decimal("1000.00"))
+
+    def test_commission_never_exceeds_the_price(self):
+        from .payments import commission_for
+
+        with self.settings(
+            PAYSTACK_COMMISSION_PERCENT=Decimal("5"),
+            PAYSTACK_MINIMUM_COMMISSION=Decimal("200"),
+        ):
+            self.assertEqual(commission_for(Decimal("50.00")), Decimal("50.00"))
