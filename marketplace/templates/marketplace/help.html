@@ -17,10 +17,11 @@
     <p>Open a product listing that shows the <strong>Buy now and pay with Paystack</strong> button, log in, and click it. You will be taken to Paystack's secure payment page. When the payment is confirmed, you will see a payment status page with your order reference. Keep that reference.</p>
 
     <h2>Why is there no Buy button on a listing?</h2>
-    <p>Online payment is available only for products that have a price and a condition (New or Used), from sellers who have finished payment setup with KWAREWA. Services are arranged directly with the seller.</p>
+    <p>Online payment is available only for products that have a price and a condition (New or Used), from sellers who have finished payment setup. Services are arranged directly with the seller.</p>
 
     <h2>How do I get paid for my products?</h2>
-    <p>If you want buyers to pay you online, send us a message through <a href="{% url 'contact' %}">Send us a message</a>, choose the topic <strong>Other</strong>, and write "Online payment setup" as the subject. Our team will contact you. Do not send your bank details in a message. We will tell you how to submit them securely.</p>
+    <p>Open <a href="{% url 'payout_setup' %}">Get paid online</a> from the top menu. Enter your bank details, confirm the account name Paystack shows, and accept the seller terms. Once that is done, products that have a price and a condition can be bought online, and the money goes directly to your bank account. Services are arranged directly with the buyer.</p>
+    <p>If you have a problem with payout setup, <a href="{% url 'contact' %}">send us a message</a> and choose the topic <strong>Other</strong>, with the subject "Online payment setup". Never send your bank details in a message.</p>
 
     <h2>Can I get a refund?</h2>
     <p>Refunds are handled case by case. If you paid for an item that was not as described, contact us as soon as possible with your order reference, the listing link, and photos or messages that show the problem. We will review the case with the seller and the Paystack records. Refunds are not guaranteed.</p>

@@ -175,3 +175,13 @@ class SellerPagesTests(TestCase):
         self.make_product()
         response = self.client.get(reverse("my_listings"))
         self.assertContains(response, "Buy online: on.")
+
+class HelpAndRulesTests(TestCase):
+    def test_help_links_to_get_paid_online(self):
+        response = self.client.get(reverse("help"))
+        self.assertContains(response, reverse("payout_setup"))
+
+    def test_rules_state_the_seller_commission(self):
+        response = self.client.get(reverse("rules"))
+        self.assertContains(response, "5% of each online sale")
+        self.assertContains(response, "₦200")
