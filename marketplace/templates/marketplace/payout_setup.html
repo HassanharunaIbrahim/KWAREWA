@@ -1,0 +1,81 @@
+{% extends "marketplace/base.html" %}
+
+{% block title %}Get paid online | KWAREWA{% endblock %}
+
+{% block content %}
+<div class="wrap page prose">
+    <div class="page-head"><h1>Get paid online</h1></div>
+
+    {% if payout %}
+        <p>Online payments are set up for your account.</p>
+        <ul class="facts">
+            <li><span>Bank</span><strong>{{ payout.bank_name }}</strong></li>
+            <li><span>Account ending</span><strong>{{ payout.account_last4 }}</strong></li>
+            <li><span>Status</span><strong>{% if payout.is_active %}Active{% else %}Paused{% endif %}</strong></li>
+        </ul>
+        {% if not payout.is_active %}
+            <p>Your online payments are paused. Please <a href="{% url 'contact' %}">send us a message</a> for help.</p>
+        {% endif %}
+    {% else %}
+        <p>
+            Buyers can pay for your products through Paystack, and the money goes directly to your bank account.
+            KWAREWA charges a commission of {{ commission_percent }}% of each online sale, with a minimum of
+            ₦{{ minimum_commission|floatformat:0 }} per order. Paystack's processing fee is deducted from your payout.
+            Current fees are on Paystack's pricing page.
+        </p>
+
+        <form method="post" class="form">
+            {% csrf_token %}
+
+            {% if step == "confirm" %}
+                <input type="hidden" name="step" value="confirm">
+                <input type="hidden" name="bank_code" value="{{ bank_code }}">
+                <input type="hidden" name="account_number" value="{{ account_number }}">
+
+                <p>Paystack found this account name:</p>
+                <p class="price">{{ account_name }}</p>
+
+                <label class="checkbox-row">
+                    <input type="checkbox" name="confirm_name" value="yes">
+                    This is my name, and this bank account belongs to me.
+                </label>
+                <label class="checkbox-row">
+                    <input type="checkbox" name="accept_terms" value="yes">
+                    I agree to the seller terms: a commission of {{ commission_percent }}% of each online sale
+                    (minimum ₦{{ minimum_commission|floatformat:0 }}), Paystack's processing fee deducted from my payout,
+                    and refunds handled case by case under the Marketplace rules.
+                </label>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">Turn on online payments</button>
+                    <a class="btn secondary small" href="{% url 'payout_setup' %}">Start again</a>
+                </div>
+            {% else %}
+                <input type="hidden" name="step" value="verify">
+
+                <label>Bank
+                    <select name="bank_code" required>
+                        <option value="">- Select your bank -</option>
+                        {% for code, name in banks %}
+                            <option value="{{ code }}" {% if code == bank_code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>Account number (10 digits)
+                    <input type="text" name="account_number" value="{{ account_number }}"
+                           inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required>
+                </label>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn">Check account</button>
+                </div>
+            {% endif %}
+        </form>
+
+        <p class="small-note">
+            The account must be in your own name. Your full account number is not stored on KWAREWA. Only the bank name and the last four digits are kept.
+        </p>
+    {% endif %}
+</div>
+{% endblock %}

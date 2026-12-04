@@ -1,8 +1,11 @@
 import json
+import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,9 +18,12 @@ from .payments import (
     PaystackError,
     apply_verified_payment,
     commission_for,
+    create_subaccount,
     initialize_transaction,
+    list_banks,
     new_reference,
     record_webhook_payment,
+    resolve_account,
     verify_signature,
     verify_transaction,
 )
@@ -143,3 +149,97 @@ def paystack_webhook(request):
 
     record_webhook_payment(event_key, "charge.success", reference, verified)
     return HttpResponse(status=200)
+
+
+ACCOUNT_NUMBER_PATTERN = re.compile(r"\d{10}")
+
+
+@login_required
+def payout_setup(request):
+    """Seller page: connect a bank account so buyers can pay for this seller's products online.
+
+    Two steps. "verify" asks Paystack for the account name and shows it. "confirm" asks Paystack
+    again, so the name stored is the one Paystack returns, never the one the browser sends.
+    Only the bank name, the last four digits and the subaccount code are saved.
+    """
+    existing = SellerPayout.objects.filter(user=request.user).first()
+    if existing is not None:
+        return render(request, "marketplace/payout_setup.html", {"payout": existing})
+
+    try:
+        banks = list_banks()
+    except PaystackError:
+        banks = {}
+        messages.error(request, "The list of banks is unavailable right now. Please try again shortly.")
+
+    context = {
+        "payout": None,
+        "banks": sorted(banks.items(), key=lambda item: item[1]),
+        "commission_percent": settings.PAYSTACK_COMMISSION_PERCENT,
+        "minimum_commission": settings.PAYSTACK_MINIMUM_COMMISSION,
+        "step": "enter",
+        "bank_code": "",
+        "account_number": "",
+        "account_name": "",
+    }
+
+    def page(**updates):
+        context.update(updates)
+        return render(request, "marketplace/payout_setup.html", context)
+
+    if request.method != "POST":
+        return page()
+
+    bank_code = request.POST.get("bank_code", "").strip()
+    account_number = request.POST.get("account_number", "").strip()
+    step = request.POST.get("step", "")
+    context.update(bank_code=bank_code, account_number=account_number)
+
+    if bank_code not in banks:
+        messages.error(request, "Choose your bank from the list.")
+        return page()
+    if not ACCOUNT_NUMBER_PATTERN.fullmatch(account_number):
+        messages.error(request, "Enter your 10-digit account number, with digits only.")
+        return page()
+
+    try:
+        account_name = resolve_account(account_number, bank_code)
+    except PaystackError:
+        messages.error(
+            request,
+            "Paystack could not verify this account right now. Check the bank and number, then try again.",
+        )
+        return page()
+
+    if step == "verify":
+        return page(step="confirm", account_name=account_name)
+    if step != "confirm":
+        messages.error(request, "Something went wrong. Please start again.")
+        return page()
+
+    if not (request.POST.get("confirm_name") and request.POST.get("accept_terms")):
+        messages.error(request, "Tick both boxes to turn on online payments.")
+        return page(step="confirm", account_name=account_name)
+
+    try:
+        subaccount_code = create_subaccount(account_name[:150], bank_code, account_number)
+    except PaystackError:
+        messages.error(request, "We could not set up your payout account right now. Please try again shortly.")
+        return page(step="confirm", account_name=account_name)
+
+    try:
+        with transaction.atomic():
+            SellerPayout.objects.create(
+                user=request.user,
+                business_name=account_name[:150],
+                subaccount_code=subaccount_code,
+                bank_name=banks[bank_code][:100],
+                account_last4=account_number[-4:],
+                terms_accepted_at=timezone.now(),
+            )
+    except IntegrityError:
+        messages.info(request, "Your payout account is already set up.")
+        return redirect("payout_setup")
+
+    messages.success(request, "Online payments are now set up. Buyers can pay for your products through Paystack.")
+    return redirect("payout_setup")

@@ -1,0 +1,113 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import SellerPayout
+from .payments import PaystackError
+
+PASSWORD = "Pass12345!x"
+BANKS = {"058": "GTBank", "044": "Access Bank"}
+
+
+class PayoutSetupTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.seller = User.objects.create_user("seller", password=PASSWORD)
+        self.client.login(username="seller", password=PASSWORD)
+        self.list_banks = self._patch("list_banks", return_value=BANKS)
+        self.resolve = self._patch("resolve_account", return_value="SELLER NAME")
+        self.create = self._patch("create_subaccount", return_value="ACCT_new123")
+
+    def _patch(self, name, **kwargs):
+        patcher = patch(f"marketplace.payment_views.{name}", **kwargs)
+        mock = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mock
+
+    def verify_data(self, **overrides):
+        data = {"step": "verify", "bank_code": "058", "account_number": "0123456789"}
+        data.update(overrides)
+        return data
+
+    def confirm_data(self, **overrides):
+        data = {
+            "step": "confirm",
+            "bank_code": "058",
+            "account_number": "0123456789",
+            "confirm_name": "yes",
+            "accept_terms": "yes",
+        }
+        data.update(overrides)
+        return data
+
+    def test_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("payout_setup"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response.url)
+
+    def test_form_lists_banks(self):
+        response = self.client.get(reverse("payout_setup"))
+        self.assertContains(response, "GTBank")
+        self.assertContains(response, "Access Bank")
+
+    def test_verify_shows_the_name_paystack_returns_and_saves_nothing(self):
+        response = self.client.post(reverse("payout_setup"), self.verify_data())
+        self.assertContains(response, "SELLER NAME")
+        self.resolve.assert_called_once_with("0123456789", "058")
+        self.assertEqual(SellerPayout.objects.count(), 0)
+
+    def test_rejects_account_number_that_is_not_ten_digits(self):
+        self.client.post(reverse("payout_setup"), self.verify_data(account_number="12345"))
+        self.resolve.assert_not_called()
+        self.assertEqual(SellerPayout.objects.count(), 0)
+
+    def test_rejects_a_bank_that_is_not_in_the_list(self):
+        self.client.post(reverse("payout_setup"), self.verify_data(bank_code="999"))
+        self.resolve.assert_not_called()
+        self.assertEqual(SellerPayout.objects.count(), 0)
+
+    def test_failed_account_check_shows_a_message(self):
+        self.resolve.side_effect = PaystackError("down")
+        response = self.client.post(reverse("payout_setup"), self.verify_data())
+        self.assertContains(response, "could not verify this account")
+        self.assertEqual(SellerPayout.objects.count(), 0)
+
+    def test_confirm_creates_payout_and_keeps_only_the_last_four_digits(self):
+        self.client.post(reverse("payout_setup"), self.confirm_data())
+        self.create.assert_called_once_with("SELLER NAME", "058", "0123456789")
+        payout = SellerPayout.objects.get(user=self.seller)
+        self.assertEqual(payout.subaccount_code, "ACCT_new123")
+        self.assertEqual(payout.bank_name, "GTBank")
+        self.assertEqual(payout.account_last4, "6789")
+        self.assertIsNotNone(payout.terms_accepted_at)
+        for field in SellerPayout._meta.fields:
+            self.assertNotIn("0123456789", str(getattr(payout, field.attname)))
+
+    def test_confirm_checks_the_name_again_with_paystack(self):
+        self.client.post(reverse("payout_setup"), self.confirm_data())
+        self.resolve.assert_called_once_with("0123456789", "058")
+
+    def test_confirm_requires_both_boxes(self):
+        self.client.post(reverse("payout_setup"), self.confirm_data(accept_terms=""))
+        self.create.assert_not_called()
+        self.assertEqual(SellerPayout.objects.count(), 0)
+
+    def test_paystack_failure_while_creating_saves_nothing(self):
+        self.create.side_effect = PaystackError("down")
+        self.client.post(reverse("payout_setup"), self.confirm_data())
+        self.assertEqual(SellerPayout.objects.count(), 0)
+
+    def test_seller_with_a_payout_sees_status_not_the_form(self):
+        SellerPayout.objects.create(
+            user=self.seller,
+            business_name="SELLER NAME",
+            subaccount_code="ACCT_existing",
+            bank_name="GTBank",
+            account_last4="6789",
+        )
+        response = self.client.get(reverse("payout_setup"))
+        self.assertContains(response, "Online payments are set up")
+        self.assertNotContains(response, 'name="bank_code"')

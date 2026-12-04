@@ -26,6 +26,7 @@ urlpatterns = [
     # Payments
     path("payments/callback/", payment_views.payment_callback, name="payment_callback"),
     path("payments/webhook/", payment_views.paystack_webhook, name="paystack_webhook"),
+    path("payouts/setup/", payment_views.payout_setup, name="payout_setup"),
     # Installable app support
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="service_worker"),

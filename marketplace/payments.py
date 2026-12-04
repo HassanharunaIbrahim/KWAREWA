@@ -1,4 +1,4 @@
-"""Paystack integration: API calls, signature checks and applying verified payments."""
+"""Paystack integration: API calls, signature checks, seller payouts and applying verified payments."""
 
 import hashlib
 import hmac
@@ -72,6 +72,29 @@ def _request(method, path, payload=None):
     if not body.get("status"):
         raise PaystackError(body.get("message") or "Paystack request failed.")
     return body["data"]
+
+
+def list_banks():
+    """Nigerian banks that can receive settlements, as {bank code: bank name}."""
+    banks = _request("GET", "/bank?country=nigeria&perPage=100")
+    return {bank["code"]: bank["name"] for bank in banks if bank.get("code")}
+
+
+def resolve_account(account_number, bank_code):
+    """Ask Paystack for the name on a bank account, so the seller can confirm it is theirs."""
+    query = urllib.parse.urlencode({"account_number": account_number, "bank_code": bank_code})
+    return _request("GET", "/bank/resolve?" + query)["account_name"]
+
+
+def create_subaccount(business_name, bank_code, account_number):
+    """Create a Paystack subaccount for a seller. Returns its code (ACCT_...)."""
+    payload = {
+        "business_name": business_name,
+        "settlement_bank": bank_code,
+        "account_number": account_number,
+        "percentage_charge": float(settings.PAYSTACK_COMMISSION_PERCENT),
+    }
+    return _request("POST", "/subaccount", payload)["subaccount_code"]
 
 
 def initialize_transaction(order, email, callback_url):

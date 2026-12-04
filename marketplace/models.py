@@ -308,6 +308,7 @@ class SellerPayout(models.Model):
     )
     bank_name = models.CharField(max_length=100)
     account_last4 = models.CharField(max_length=4)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
