@@ -249,3 +249,72 @@ class PaymentTests(TestCase):
             PAYSTACK_MINIMUM_COMMISSION=Decimal("200"),
         ):
             self.assertEqual(commission_for(Decimal("50.00")), Decimal("50.00"))
+
+@override_settings(PAYSTACK_SECRET_KEY=SECRET, PAYSTACK_MAX_ONLINE_PRICE=Decimal("500000"))
+class OnlineRulesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.seller = User.objects.create_user("seller", password=PASSWORD)
+        cls.buyer = User.objects.create_user("buyer", password=PASSWORD, email="buyer@example.com")
+        cls.category = Category.objects.create(name="Phones", slug="phones")
+        cls.rentals = Category.objects.create(
+            name="Houses & Rentals", slug="houses-rentals", online_payment_allowed=False
+        )
+        SellerPayout.objects.create(
+            user=cls.seller,
+            business_name="Seller Shop",
+            subaccount_code="ACCT_rules123",
+            bank_name="Test Bank",
+            account_last4="1234",
+        )
+
+    def product(self, **kwargs):
+        data = dict(
+            owner=self.seller,
+            title="Used phone",
+            listing_type=Listing.ListingType.PRODUCT,
+            category=self.category,
+            description="Works well",
+            location="Zaria",
+            state="kaduna",
+            contact_phone="2348012345678",
+            price=Decimal("5000.00"),
+            condition="used",
+            status=Listing.Status.ACTIVE,
+        )
+        data.update(kwargs)
+        return Listing.objects.create(**data)
+
+    def test_ready_listing_can_be_bought_online(self):
+        self.assertTrue(self.product().can_buy_online)
+
+    def test_rental_category_cannot_be_bought_online(self):
+        self.assertFalse(self.product(category=self.rentals).can_buy_online)
+
+    def test_price_above_limit_cannot_be_bought_online(self):
+        self.assertFalse(self.product(price=Decimal("500000.01")).can_buy_online)
+
+    def test_price_at_limit_can_be_bought_online(self):
+        self.assertTrue(self.product(price=Decimal("500000")).can_buy_online)
+
+    def test_pending_listing_cannot_be_bought_online(self):
+        self.assertFalse(self.product(status=Listing.Status.PENDING).can_buy_online)
+
+    def test_buy_is_refused_for_rental(self):
+        listing = self.product(category=self.rentals)
+        self.client.login(username="buyer", password=PASSWORD)
+        self.client.post(reverse("buy_listing", args=[listing.id]))
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_buy_button_hidden_for_rental(self):
+        listing = self.product(category=self.rentals)
+        self.client.login(username="buyer", password=PASSWORD)
+        response = self.client.get(reverse("listing_detail", args=[listing.id]))
+        self.assertNotContains(response, "Buy now and pay with Paystack")
+
+    def test_card_shows_formatted_price_and_condition(self):
+        self.product(price=Decimal("5000"), title="Formatted phone")
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "5,000")
+        self.assertContains(response, "Used")

@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "marketplace",
     "accounts",
 ]
@@ -184,6 +185,8 @@ PAYSTACK_COMMISSION_PERCENT = Decimal(os.environ.get("PAYSTACK_COMMISSION_PERCEN
 PAYSTACK_MINIMUM_COMMISSION = Decimal(os.environ.get("PAYSTACK_MINIMUM_COMMISSION", "200"))
 # "subaccount" means the seller pays Paystack's fee. "account" would mean KWAREWA pays it.
 PAYSTACK_FEE_BEARER = os.environ.get("PAYSTACK_FEE_BEARER", "subaccount")
+# Largest amount that can be paid online for now. Raise it only after payment protection is in place.
+PAYSTACK_MAX_ONLINE_PRICE = Decimal(os.environ.get("PAYSTACK_MAX_ONLINE_PRICE", "500000"))
 
 # Logging: send warnings and errors to the console / host logs
 LOGGING = {

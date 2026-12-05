@@ -59,6 +59,10 @@ class NigerianState(models.TextChoices):
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(unique=True)
+    online_payment_allowed = models.BooleanField(
+        default=True,
+        help_text="Untick for categories such as rentals, where items must not be paid for online.",
+    )
 
     class Meta:
         verbose_name_plural = "categories"
@@ -123,6 +127,22 @@ class Listing(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def can_buy_online(self):
+        """The one rule for online payment. The buy button, the buy action and the listing
+        pages all use this, so they can never disagree."""
+        if self.status != self.Status.ACTIVE:
+            return False
+        if self.listing_type != self.ListingType.PRODUCT:
+            return False
+        if not self.condition or not self.price:
+            return False
+        if self.price > settings.PAYSTACK_MAX_ONLINE_PRICE:
+            return False
+        if not self.category.online_payment_allowed:
+            return False
+        return SellerPayout.objects.filter(user_id=self.owner_id, is_active=True).exists()
 
 
 class ListingImage(models.Model):
@@ -293,7 +313,7 @@ class Favorite(models.Model):
 
 
 class SellerPayout(models.Model):
-    """A seller's Paystack subaccount. Staff create it after checking the seller's bank account."""
+    """A seller's Paystack subaccount. Only the bank name and last four digits are kept."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -308,8 +328,8 @@ class SellerPayout(models.Model):
     )
     bank_name = models.CharField(max_length=100)
     account_last4 = models.CharField(max_length=4)
-    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

@@ -41,6 +41,8 @@
                             Add a price and a condition to allow online payment.
                         {% elif not user.payout_account.is_active %}
                             Buy online: waiting for payout setup.
+                        {% elif not listing.category.online_payment_allowed %}
+                            This category cannot be paid for online.
                         {% elif listing.status == "active" %}
                             Buy online: on.
                         {% endif %}

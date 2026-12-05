@@ -42,14 +42,11 @@ def buy_listing(request, listing_id):
     if listing.owner_id == request.user.id:
         messages.error(request, "You cannot buy your own listing.")
         return back
-    if (
-        listing.listing_type != Listing.ListingType.PRODUCT
-        or not listing.condition
-        or not listing.price
-    ):
+    if not listing.can_buy_online:
         messages.error(
             request,
-            "Online payment is available for products that have a price and a condition (New or Used).",
+            "This listing cannot be paid for online. Online payment is for products with a price and "
+            "a condition (New or Used), up to the current limit, and not in rental categories.",
         )
         return back
     if not request.user.email:

@@ -1,4 +1,5 @@
 {% extends "marketplace/base.html" %}
+{% load humanize %}
 
 {% block title %}{{ listing.title }} | KWAREWA{% endblock %}
 {% block description %}{{ listing.description|truncatewords:25 }}{% endblock %}
@@ -30,10 +31,11 @@
 
         <div class="info">
             <span class="badge {{ listing.listing_type }}">{{ listing.get_listing_type_display }}</span>
+            {% if listing.condition %}<span class="badge condition">{{ listing.get_condition_display }}</span>{% endif %}
             <h1>{{ listing.title }}</h1>
 
             {% if listing.price %}
-                <p class="price">₦{{ listing.price|floatformat:2 }}</p>
+                <p class="price">₦{{ listing.price|floatformat:"-2"|intcomma }}</p>
             {% endif %}
 
             <ul class="facts">
@@ -88,7 +90,7 @@
                 {% endif %}
             {% endif %}
 
-            {% if listing.status == "active" and not is_owner and listing.listing_type == "product" and listing.condition and listing.price and listing.owner.payout_account.is_active %}
+            {% if listing.can_buy_online and not is_owner %}
                 <div class="buy-box">
                     {% if user.is_authenticated %}
                         <form method="post" action="{% url 'buy_listing' listing.id %}" class="buy-form">
