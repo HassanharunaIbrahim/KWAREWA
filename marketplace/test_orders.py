@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import Order, OrderEvent
+from .payments import apply_verified_payment, cancel_stale_orders
 
 PASSWORD = "Pass12345!x"
 
@@ -157,3 +158,67 @@ class OrderFlowTests(TestCase):
         self.assertEqual(order.fulfilment_label, "Delivered: buyer to confirm")
         order.delivered_at = timezone.now() - timedelta(hours=25)
         self.assertEqual(order.fulfilment_label, "Completed")
+
+class StaleOrderTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.seller = User.objects.create_user("seller2", password=PASSWORD, email="s2@example.com")
+        self.buyer = User.objects.create_user("buyer2", password=PASSWORD, email="b2@example.com")
+
+    def make_order(self, status, age_minutes):
+        order = Order.objects.create(
+            reference=f"KWR-stale-{Order.objects.count() + 1}",
+            buyer=self.buyer,
+            seller=self.seller,
+            listing=None,
+            listing_title="Stale item",
+            amount=Decimal("5000.00"),
+            commission=Decimal("250.00"),
+            subaccount_code="ACCT_test",
+            status=status,
+        )
+        # created_at is set automatically on creation, so move it back in time directly.
+        Order.objects.filter(pk=order.pk).update(
+            created_at=timezone.now() - timedelta(minutes=age_minutes)
+        )
+        order.refresh_from_db()
+        return order
+
+    def test_old_unpaid_order_is_cancelled(self):
+        order = self.make_order(Order.Status.PENDING, age_minutes=45)
+        cancel_stale_orders()
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+
+    def test_recent_unpaid_order_is_kept(self):
+        order = self.make_order(Order.Status.PENDING, age_minutes=5)
+        cancel_stale_orders()
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+
+    def test_paid_order_is_never_cancelled(self):
+        order = self.make_order(Order.Status.PAID, age_minutes=600)
+        cancel_stale_orders()
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PAID)
+
+    def test_my_orders_page_cancels_stale_orders(self):
+        order = self.make_order(Order.Status.PENDING, age_minutes=45)
+        self.client.login(username="buyer2", password=PASSWORD)
+        self.client.get(reverse("my_orders"))
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+
+    def test_late_payment_on_cancelled_order_is_still_honoured(self):
+        order = self.make_order(Order.Status.CANCELLED, age_minutes=120)
+        verified = {
+            "status": "success",
+            "id": 9001,
+            "reference": order.reference,
+            "amount": order.amount_kobo,
+            "currency": "NGN",
+        }
+        outcome = apply_verified_payment(order.reference, verified)
+        order.refresh_from_db()
+        self.assertEqual(outcome, "paid")
+        self.assertEqual(order.status, Order.Status.PAID)

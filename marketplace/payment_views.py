@@ -17,6 +17,7 @@ from .models import Listing, Order, SellerPayout, WebhookEvent
 from .payments import (
     PaystackError,
     apply_verified_payment,
+    cancel_stale_orders,
     commission_for,
     create_subaccount,
     initialize_transaction,
@@ -28,7 +29,7 @@ from .payments import (
     verify_transaction,
 )
 
-# A buyer can have this many unpaid orders in the last hour.
+# A buyer can have this many unpaid orders at the same time.
 MAX_PENDING_ORDERS = 3
 PENDING_WINDOW = timedelta(hours=1)
 
@@ -58,6 +59,8 @@ def buy_listing(request, listing_id):
         messages.error(request, "This seller is not set up for online payment yet.")
         return back
 
+    # Cancel old unpaid orders first, so they don't count against this buyer.
+    cancel_stale_orders()
     recent_pending = Order.objects.filter(
         buyer=request.user,
         status=Order.Status.PENDING,
@@ -100,11 +103,12 @@ def payment_callback(request):
     reference = request.GET.get("reference", "")
     order = get_object_or_404(Order, reference=reference, buyer=request.user)
 
-    if order.status == Order.Status.PENDING:
+    # A cancelled order is checked too, because the buyer may have paid after the time limit.
+    if order.status in (Order.Status.PENDING, Order.Status.CANCELLED):
         try:
             verified = verify_transaction(order.reference)
         except PaystackError:
-            verified = None  # Stay pending. The webhook or a later refresh will confirm it.
+            verified = None  # Stay as it is. The webhook or a later refresh will confirm it.
         if verified is not None:
             apply_verified_payment(order.reference, verified)
             order.refresh_from_db()

@@ -165,3 +165,20 @@ def record_webhook_payment(event_key, event_type, reference, verified):
             outcome = "unknown reference"
         WebhookEvent.objects.filter(event_key=event_key).update(outcome=outcome)
     return outcome
+
+# Unpaid orders older than this are cancelled, so they don't block the buyer or clutter their list.
+STALE_ORDER_AGE_MINUTES = 30
+
+
+def cancel_stale_orders():
+    """Cancel orders that were never paid within the time limit. Returns how many were cancelled.
+
+    A payment Paystack confirms later still counts: apply_verified_payment() marks a cancelled
+    order as paid when the money was taken, so no buyer loses a payment because they were slow.
+    """
+    from datetime import timedelta
+
+    cutoff = timezone.now() - timedelta(minutes=STALE_ORDER_AGE_MINUTES)
+    return Order.objects.filter(
+        status=Order.Status.PENDING, created_at__lt=cutoff
+    ).update(status=Order.Status.CANCELLED, updated_at=timezone.now())

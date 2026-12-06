@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .payments import cancel_stale_orders
 from .models import Order, OrderEvent
 
 PROBLEM_MIN_LENGTH = 10
@@ -53,6 +54,7 @@ def _notify(request, user, subject, body, order):
 
 @login_required
 def my_orders(request):
+    cancel_stale_orders()
     orders = Order.objects.filter(buyer=request.user).select_related("seller")
     return render(request, "marketplace/my_orders.html", {"orders": orders})
 
