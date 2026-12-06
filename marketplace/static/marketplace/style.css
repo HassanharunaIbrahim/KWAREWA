@@ -244,3 +244,9 @@ footer{padding:36px 0 44px;color:var(--muted);font-size:14px;text-align:center}
 .buy-form { margin: 0; }
 .buy-btn { display: block; width: 100%; text-align: center; box-sizing: border-box; }
 .buy-box .small-note { margin: 0; font-size: 14px; line-height: 1.5; color: #4a5a55; }
+
+/* Trust badges */
+.badge.verified { background: #E6F4EC; color: #0F5132; border: 1px solid #A3D9B5; }
+.badge.condition { background: #EEF2F5; color: #334155; }
+.badge.online { background: #E0F2FE; color: #075985; }
+.seller-head h1 .badge { font-size: 0.45em; vertical-align: middle; margin-left: 8px; }

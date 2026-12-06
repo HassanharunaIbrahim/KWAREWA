@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import ContactForm, ListingForm, RatingForm, ReportForm
+from .models import seller_completed_orders
 from .models import (
     MAX_PHOTOS_PER_LISTING,
     Category,
@@ -388,6 +389,8 @@ def seller_profile(request, username):
             "seller_rating": seller_rating_summary(seller),
             "reviews": reviews,
             "my_rating": my_rating,
+            "completed_sales": seller_completed_orders(seller),
+            "is_verified": hasattr(seller, "seller_profile") and seller.seller_profile.is_verified,
         },
     )
 

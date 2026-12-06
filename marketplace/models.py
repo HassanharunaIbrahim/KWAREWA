@@ -499,3 +499,51 @@ def delete_image_file(sender, instance, **kwargs):
     """Delete the photo file from disk when its database row is deleted."""
     if instance.image:
         instance.image.delete(save=False)
+
+class SellerProfile(models.Model):
+    """Trust information about a seller. Staff set the verification after checking identity.
+    No ID numbers or documents are stored here."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="seller_profile",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sellers_verified",
+    )
+    verification_note = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text="Internal only. For example: 'Name matched NIN slip and payout account, 7 Dec 2026'. Never write ID numbers here.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["user__username"]
+
+    def __str__(self):
+        return f"Seller profile: {self.user.username}"
+
+    @property
+    def is_verified(self):
+        return self.verified_at is not None
+
+
+def seller_completed_orders(user):
+    """Orders a seller has completed: paid, and either the buyer confirmed receipt, or the
+    24-hour window passed with no problem reported. Problems are never counted as completed."""
+    window_start = timezone.now() - Order.DELIVERY_WINDOW
+    return (
+        Order.objects.filter(seller=user, status=Order.Status.PAID)
+        .filter(
+            Q(confirmed_at__isnull=False)
+            | Q(delivered_at__lt=window_start, problem_reported_at__isnull=True)
+        )
+        .count()
+    )

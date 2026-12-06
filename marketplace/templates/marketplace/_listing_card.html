@@ -9,6 +9,7 @@
     <span class="badge {{ listing.listing_type }}">{{ listing.get_listing_type_display }}</span>
     {% if listing.condition %}<span class="badge condition">{{ listing.get_condition_display }}</span>{% endif %}
     {% if listing.can_buy_online %}<span class="badge online">Buy online</span>{% endif %}
+    {% if listing.owner.seller_profile.is_verified %}<span class="badge verified">Verified seller</span>{% endif %}
     <h3><a href="{% url 'listing_detail' listing.id %}">{{ listing.title }}</a></h3>
     <p class="desc">{{ listing.description|truncatewords:25 }}</p>
 

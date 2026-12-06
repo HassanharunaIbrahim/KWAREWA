@@ -42,7 +42,7 @@
                 <li><span>Category</span><strong>{{ listing.category }}</strong></li>
                 <li><span>Location</span><strong>{{ listing.location }}, {{ listing.get_state_display }}</strong></li>
                 <li><span>Posted</span><strong>{{ listing.created_at|date:"j M Y" }}</strong></li>
-                <li><span>Posted by</span><strong><a href="{% url 'seller_profile' listing.owner.username %}">{{ listing.owner.username }}</a></strong></li>
+                <li><span>Posted by</span><strong><a href="{% url 'seller_profile' listing.owner.username %}">{{ listing.owner.username }}</a>{% if listing.owner.seller_profile.is_verified %} <span class="badge verified">Verified seller</span>{% endif %}</strong></li>
             </ul>
 
             <p class="rating-line">

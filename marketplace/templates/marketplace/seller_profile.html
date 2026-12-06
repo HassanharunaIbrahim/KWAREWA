@@ -7,10 +7,14 @@
     <p class="crumbs"><a href="{% url 'home' %}">&larr; Back to all listings</a></p>
 
     <div class="seller-head">
-        <h1>{{ seller.username }}</h1>
+        <h1>
+            {{ seller.username }}
+            {% if is_verified %}<span class="badge verified" title="KWAREWA checked this seller's identity.">Verified seller</span>{% endif %}
+        </h1>
         <p class="seller-meta">
             Member since {{ seller.date_joined|date:"F Y" }}
             &middot; {{ paginator.count }} active listing{{ paginator.count|pluralize }}
+            &middot; {{ completed_sales }} completed sale{{ completed_sales|pluralize }}
         </p>
         <p class="rating-line">
             {% if seller_rating.count %}
@@ -19,6 +23,10 @@
             {% else %}
                 No ratings yet.
             {% endif %}
+        </p>
+        <p class="small-note">
+            Verified means KWAREWA checked this seller's identity. Completed sales are orders the buyer
+            confirmed, or orders that passed the 24-hour confirmation window. Always check the item before you pay.
         </p>
         {% if user.is_authenticated %}
             {% if user != seller %}
