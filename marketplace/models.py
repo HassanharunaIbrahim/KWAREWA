@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -6,6 +7,7 @@ from django.db import models
 from django.db.models import Avg, Count, F, Q
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.utils import timezone
 
 phone_validator = RegexValidator(
     regex=r"^\d{10,15}$",
@@ -343,6 +345,9 @@ class Order(models.Model):
         FAILED = "failed", "Payment failed"
         CANCELLED = "cancelled", "Cancelled"
 
+    # How long the buyer has to confirm receipt or report a problem after delivery.
+    DELIVERY_WINDOW = timedelta(hours=24)
+
     reference = models.CharField(max_length=64, unique=True)
     buyer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -371,9 +376,16 @@ class Order(models.Model):
         max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
     )
     paystack_transaction_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    # Fulfilment: set by the seller and the buyer after payment.
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    problem_reported_at = models.DateTimeField(null=True, blank=True)
+    problem_details = models.TextField(blank=True, max_length=1000)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    paid_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -384,6 +396,89 @@ class Order(models.Model):
     @property
     def amount_kobo(self):
         return int(self.amount * 100)
+
+    @property
+    def is_paid(self):
+        return self.status == self.Status.PAID
+
+    @property
+    def delivery_deadline(self):
+        if self.delivered_at is None:
+            return None
+        return self.delivered_at + self.DELIVERY_WINDOW
+
+    @property
+    def in_confirmation_window(self):
+        return (
+            self.is_paid
+            and self.delivered_at is not None
+            and self.confirmed_at is None
+            and self.problem_reported_at is None
+            and timezone.now() <= self.delivery_deadline
+        )
+
+    def can_mark_delivered(self, user):
+        return (
+            user.id == self.seller_id
+            and self.is_paid
+            and self.delivered_at is None
+        )
+
+    def can_confirm_receipt(self, user):
+        return (
+            user.id == self.buyer_id
+            and self.is_paid
+            and self.delivered_at is not None
+            and self.confirmed_at is None
+            and self.problem_reported_at is None
+        )
+
+    def can_report_problem(self, user):
+        return (
+            user.id == self.buyer_id
+            and self.in_confirmation_window
+        )
+
+    @property
+    def fulfilment_label(self):
+        if not self.is_paid:
+            return self.get_status_display()
+        if self.problem_reported_at:
+            return "Problem reported"
+        if self.confirmed_at:
+            return "Completed: receipt confirmed"
+        if self.delivered_at is None:
+            return "Awaiting delivery"
+        if self.in_confirmation_window:
+            return "Delivered: buyer to confirm"
+        return "Completed"
+
+
+class OrderEvent(models.Model):
+    """A dated record of each step in an order. Used to review disputes."""
+
+    class Action(models.TextChoices):
+        DELIVERED = "delivered", "Marked as delivered"
+        CONFIRMED = "confirmed", "Receipt confirmed"
+        PROBLEM_REPORTED = "problem_reported", "Problem reported"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="events")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="order_events",
+    )
+    action = models.CharField(max_length=30, choices=Action.choices)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.order.reference}: {self.get_action_display()}"
 
 
 class WebhookEvent(models.Model):

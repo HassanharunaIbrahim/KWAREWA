@@ -1,0 +1,73 @@
+{% extends "marketplace/base.html" %}
+{% load humanize %}
+
+{% block title %}Order {{ order.reference }} | KWAREWA{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+    <p class="crumbs">
+        {% if is_seller %}<a href="{% url 'sales' %}">&larr; Sales</a>{% else %}<a href="{% url 'my_orders' %}">&larr; My orders</a>{% endif %}
+    </p>
+
+    <div class="page-head">
+        <h1>{{ order.listing_title }}</h1>
+        <p>Order <strong>{{ order.reference }}</strong></p>
+    </div>
+
+    <ul class="facts">
+        <li><span>Amount</span><strong>₦{{ order.amount|floatformat:"-2"|intcomma }}</strong></li>
+        <li><span>Status</span><strong>{{ order.fulfilment_label }}</strong></li>
+        {% if is_seller %}
+            <li><span>Buyer</span><strong>{{ order.buyer.username }}</strong></li>
+        {% else %}
+            <li><span>Seller</span><strong>{{ order.seller.username }}</strong></li>
+        {% endif %}
+        {% if order.delivered_at %}
+            <li><span>Delivered</span><strong>{{ order.delivered_at|date:"j M Y, H:i" }}</strong></li>
+        {% endif %}
+        {% if order.in_confirmation_window %}
+            <li><span>Confirm or report by</span><strong>{{ order.delivery_deadline|date:"j M Y, H:i" }}</strong></li>
+        {% endif %}
+    </ul>
+
+    {% if can_mark_delivered %}
+        <div class="form-actions">
+            <form method="post" action="{% url 'order_mark_delivered' order.reference %}">
+                {% csrf_token %}
+                <button type="submit" class="btn">Mark as delivered</button>
+            </form>
+        </div>
+        <p class="small-note">Mark an order delivered only when the buyer has the item, or the service is complete.</p>
+    {% endif %}
+
+    {% if can_confirm %}
+        <div class="form-actions">
+            <form method="post" action="{% url 'order_confirm' order.reference %}">
+                {% csrf_token %}
+                <button type="submit" class="btn">Confirm receipt</button>
+            </form>
+        </div>
+    {% endif %}
+
+    {% if can_report %}
+        <h2>Report a problem</h2>
+        <form method="post" action="{% url 'order_report_problem' order.reference %}" class="form-card">
+            {% csrf_token %}
+            <label>What went wrong?
+                <textarea name="details" rows="4" minlength="10" maxlength="1000" required></textarea>
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="btn secondary">Report a problem</button>
+            </div>
+        </form>
+    {% endif %}
+
+    <h2>History</h2>
+    <ul class="timeline">
+        <li>{{ order.created_at|date:"j M Y, H:i" }}: Order created</li>
+        {% for event in events %}
+            <li>{{ event.created_at|date:"j M Y, H:i" }}: {{ event.get_action_display }}{% if event.actor %} by {{ event.actor.username }}{% endif %}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "marketplace/base.html" %}
+{% load humanize %}
+
+{% block title %}My orders | KWAREWA{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+    <div class="page-head">
+        <h1>My orders</h1>
+        <p>Items and services you have paid for on KWAREWA.</p>
+    </div>
+
+    <div class="my-list">
+        {% for order in orders %}
+        <article class="my-item">
+            <div>
+                <h3>{{ order.listing_title }}<span class="status {{ order.status }}">{{ order.fulfilment_label }}</span></h3>
+                <div class="sub">₦{{ order.amount|floatformat:"-2"|intcomma }} &middot; from {{ order.seller.username }} &middot; {{ order.created_at|date:"j M Y" }}</div>
+            </div>
+            <div class="my-actions">
+                <a class="btn secondary small" href="{% url 'order_detail' order.reference %}">View</a>
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty">
+            <p>You have no orders yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "marketplace/base.html" %}
+{% load humanize %}
+
+{% block title %}Sales | KWAREWA{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+    <div class="page-head">
+        <h1>Sales</h1>
+        <p>Paid orders for your products. Mark each one delivered once the buyer has it.</p>
+    </div>
+
+    <div class="notice">
+        KWAREWA's commission and Paystack's processing fee are deducted from your payout.
+    </div>
+
+    <div class="my-list">
+        {% for order in orders %}
+        <article class="my-item">
+            <div>
+                <h3>{{ order.listing_title }}<span class="status {{ order.status }}">{{ order.fulfilment_label }}</span></h3>
+                <div class="sub">₦{{ order.amount|floatformat:"-2"|intcomma }} &middot; buyer {{ order.buyer.username }} &middot; {{ order.created_at|date:"j M Y" }}</div>
+            </div>
+            <div class="my-actions">
+                <a class="btn secondary small" href="{% url 'order_detail' order.reference %}">Open</a>
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty">
+            <p>No paid orders yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

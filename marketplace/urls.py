@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import payment_views, views
+from . import order_views, payment_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -27,6 +27,13 @@ urlpatterns = [
     path("payments/callback/", payment_views.payment_callback, name="payment_callback"),
     path("payments/webhook/", payment_views.paystack_webhook, name="paystack_webhook"),
     path("payouts/setup/", payment_views.payout_setup, name="payout_setup"),
+    # Orders
+    path("orders/", order_views.my_orders, name="my_orders"),
+    path("sales/", order_views.sales, name="sales"),
+    path("orders/<str:reference>/", order_views.order_detail, name="order_detail"),
+    path("orders/<str:reference>/delivered/", order_views.mark_delivered, name="order_mark_delivered"),
+    path("orders/<str:reference>/confirm/", order_views.confirm_receipt, name="order_confirm"),
+    path("orders/<str:reference>/problem/", order_views.report_problem, name="order_report_problem"),
     # Installable app support
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="service_worker"),
