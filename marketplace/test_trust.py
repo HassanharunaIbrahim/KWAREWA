@@ -107,3 +107,59 @@ class TrustTests(TestCase):
         response = self.client.get(reverse("seller_profile", args=["trusted"]))
         self.assertContains(response, "1 completed sale")
         self.assertNotContains(response, "Broken on arrival")
+
+    def test_admin_can_verify_a_seller_from_one_form(self):
+        boss = get_user_model().objects.create_superuser("boss", "boss@example.com", PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        self.client.post(
+            reverse("admin:marketplace_sellerprofile_add"),
+            {
+                "user": self.seller.id,
+                "is_verified": "on",
+                "verification_note": "Name matched ID and payout account",
+            },
+        )
+        profile = SellerProfile.objects.get(user=self.seller)
+        self.assertTrue(profile.is_verified)
+        self.assertEqual(profile.verified_by, boss)
+
+    def test_admin_can_remove_verification(self):
+        boss = get_user_model().objects.create_superuser("boss2", "boss2@example.com", PASSWORD)
+        profile = self.verify()
+        profile.verified_by = boss
+        profile.save()
+        self.client.login(username="boss2", password=PASSWORD)
+        self.client.post(
+            reverse("admin:marketplace_sellerprofile_change", args=[profile.id]),
+            {"user": self.seller.id, "verification_note": ""},
+        )
+        profile.refresh_from_db()
+        self.assertFalse(profile.is_verified)
+
+    def test_admin_can_verify_a_seller_from_one_form(self):
+        boss = get_user_model().objects.create_superuser("boss", "boss@example.com", PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        self.client.post(
+            reverse("admin:marketplace_sellerprofile_add"),
+            {
+                "user": self.seller.id,
+                "is_verified": "on",
+                "verification_note": "Name matched ID and payout account",
+            },
+        )
+        profile = SellerProfile.objects.get(user=self.seller)
+        self.assertTrue(profile.is_verified)
+        self.assertEqual(profile.verified_by, boss)
+
+    def test_admin_can_remove_verification(self):
+        boss = get_user_model().objects.create_superuser("boss2", "boss2@example.com", PASSWORD)
+        profile = self.verify()
+        profile.verified_by = boss
+        profile.save()
+        self.client.login(username="boss2", password=PASSWORD)
+        self.client.post(
+            reverse("admin:marketplace_sellerprofile_change", args=[profile.id]),
+            {"user": self.seller.id, "verification_note": ""},
+        )
+        profile.refresh_from_db()
+        self.assertFalse(profile.is_verified)

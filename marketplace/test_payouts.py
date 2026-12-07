@@ -172,6 +172,9 @@ class SellerPagesTests(TestCase):
 
     def test_product_is_marked_buy_online_when_ready(self):
         self.add_payout()
+        from django.utils import timezone
+        from .models import SellerProfile
+        SellerProfile.objects.create(user=self.seller, verified_at=timezone.now())
         self.make_product()
         response = self.client.get(reverse("my_listings"))
         self.assertContains(response, "Buy online: on.")

@@ -144,7 +144,9 @@ class Listing(models.Model):
             return False
         if not self.category.online_payment_allowed:
             return False
-        return SellerPayout.objects.filter(user_id=self.owner_id, is_active=True).exists()
+        payout_ready = SellerPayout.objects.filter(user_id=self.owner_id, is_active=True).exists()
+        verified = SellerProfile.objects.filter(user_id=self.owner_id, verified_at__isnull=False).exists()
+        return payout_ready and verified
 
 
 class ListingImage(models.Model):
@@ -547,3 +549,75 @@ def seller_completed_orders(user):
         )
         .count()
     )
+
+import os  # noqa: E402
+
+from django.core.files.storage import FileSystemStorage  # noqa: E402
+
+
+class PrivateStorage(FileSystemStorage):
+    """Storage for identity documents. It reads the location from settings each time, and the folder
+    sits outside the public media path, so files can't be reached by a web address."""
+
+    @property
+    def base_location(self):
+        return str(settings.PRIVATE_MEDIA_ROOT)
+
+    @property
+    def location(self):
+        return os.path.abspath(self.base_location)
+
+
+private_storage = PrivateStorage()
+
+
+class VerificationRequest(models.Model):
+    """A seller's request to be verified. The ID file is kept only until a decision is made."""
+
+    class IdType(models.TextChoices):
+        NIN = "nin", "NIN slip"
+        DRIVERS_LICENCE = "drivers_licence", "Driver's licence"
+        VOTERS_CARD = "voters_card", "Voter's card"
+        PASSPORT = "passport", "International passport"
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Waiting for review"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="verification_requests",
+    )
+    id_type = models.CharField(max_length=20, choices=IdType.choices)
+    document = models.FileField(
+        upload_to="verification/%Y/%m/", storage=private_storage, blank=True
+    )
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.SUBMITTED, db_index=True
+    )
+    rejection_reason = models.CharField(max_length=300, blank=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verification_decisions",
+    )
+    document_deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+
+    def __str__(self):
+        return f"{self.user.username}: {self.get_status_display()}"
+
+    def delete_document(self):
+        """Delete the ID file from disk and keep only the date it was deleted."""
+        if self.document:
+            self.document.delete(save=False)
+        self.document = ""
+        self.document_deleted_at = timezone.now()

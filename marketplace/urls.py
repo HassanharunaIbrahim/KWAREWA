@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import order_views, payment_views, views
+from . import order_views, payment_views, verification_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -34,6 +34,9 @@ urlpatterns = [
     path("orders/<str:reference>/delivered/", order_views.mark_delivered, name="order_mark_delivered"),
     path("orders/<str:reference>/confirm/", order_views.confirm_receipt, name="order_confirm"),
     path("orders/<str:reference>/problem/", order_views.report_problem, name="order_report_problem"),
+    # Verification
+    path("verify/", verification_views.get_verified, name="get_verified"),
+    path("verify/document/<int:request_id>/", verification_views.verification_document, name="verification_document"),
     # Installable app support
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="service_worker"),

@@ -1,0 +1,59 @@
+{% extends "marketplace/base.html" %}
+
+{% block title %}Get verified | KWAREWA{% endblock %}
+
+{% block content %}
+<div class="wrap page prose">
+    <div class="page-head"><h1>Get verified</h1></div>
+
+    <p>
+        Verified sellers get a badge on their listings and profile. Buyers can pay online for a product only
+        from a verified seller who has also set up <a href="{% url 'payout_setup' %}">Get paid online</a>.
+    </p>
+
+    {% if latest and latest.status == "verified" %}
+        <div class="notice">Your account is verified.</div>
+    {% elif latest and latest.status == "submitted" %}
+        <div class="notice">
+            Your ID was received on {{ latest.submitted_at|date:"j M Y" }} and is waiting for review.
+        </div>
+    {% else %}
+        {% if latest and latest.status == "rejected" %}
+            <div class="notice">
+                Your last request was not approved. {{ latest.rejection_reason }} You can submit again.
+            </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" class="form-card">
+            {% csrf_token %}
+
+            <label>Type of ID
+                <select name="id_type" required>
+                    <option value="">- Select -</option>
+                    {% for value, label in id_types %}
+                        <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <label>Upload a clear photo or scan (JPG, PNG or PDF, up to 5 MB)
+                <input type="file" name="document" accept=".jpg,.jpeg,.png,.pdf" required>
+            </label>
+
+            <label class="checkbox-row">
+                <input type="checkbox" name="confirm_name" value="yes">
+                The name on this ID matches the name on my payout account.
+            </label>
+
+            <div class="form-actions">
+                <button type="submit" class="btn">Send for review</button>
+            </div>
+        </form>
+
+        <p class="small-note">
+            Only KWAREWA staff can open your ID. It is used only to check your identity, and it is deleted
+            as soon as a decision is made. It is never shown on your public profile.
+        </p>
+    {% endif %}
+</div>
+{% endblock %}

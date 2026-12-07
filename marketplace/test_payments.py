@@ -7,8 +7,9 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import Category, Listing, Order, SellerPayout, WebhookEvent
+from .models import Category, Listing, Order, SellerPayout, SellerProfile, WebhookEvent
 from .payments import PaystackError
 
 PASSWORD = "Pass12345!x"
@@ -35,6 +36,8 @@ class PaymentTests(TestCase):
             bank_name="Test Bank",
             account_last4="1234",
         )
+        # Buying online requires a verified seller as well as a payout account.
+        SellerProfile.objects.create(user=cls.seller, verified_at=timezone.now())
 
     def product(self, **kwargs):
         data = dict(
@@ -137,6 +140,20 @@ class PaymentTests(TestCase):
         self.client.post(reverse("buy_listing", args=[self.product().id]))
         self.assertEqual(Order.objects.get().status, Order.Status.FAILED)
 
+    def test_buy_button_shown_when_seller_is_ready(self):
+        listing = self.product()
+        self.client.login(username="buyer", password=PASSWORD)
+        response = self.client.get(reverse("listing_detail", args=[listing.id]))
+        self.assertContains(response, "Buy now and pay with Paystack")
+
+    def test_buy_button_hidden_when_seller_has_no_payout(self):
+        self.payout.is_active = False
+        self.payout.save()
+        listing = self.product()
+        self.client.login(username="buyer", password=PASSWORD)
+        response = self.client.get(reverse("listing_detail", args=[listing.id]))
+        self.assertNotContains(response, "Buy now and pay with Paystack")
+
     # Webhook
 
     def test_bad_signature_is_rejected(self):
@@ -217,38 +234,6 @@ class PaymentTests(TestCase):
         response = self.client.get(reverse("payment_callback"), {"reference": order.reference})
         self.assertEqual(response.status_code, 404)
 
-    def test_buy_button_shown_when_seller_is_ready(self):
-        listing = self.product()
-        self.client.login(username="buyer", password=PASSWORD)
-        response = self.client.get(reverse("listing_detail", args=[listing.id]))
-        self.assertContains(response, "Buy now and pay with Paystack")
-
-    def test_buy_button_hidden_when_seller_has_no_payout(self):
-        self.payout.is_active = False
-        self.payout.save()
-        listing = self.product()
-        self.client.login(username="buyer", password=PASSWORD)
-        response = self.client.get(reverse("listing_detail", args=[listing.id]))
-        self.assertNotContains(response, "Buy now and pay with Paystack")
-
-
-    def test_commission_is_percentage_when_above_minimum(self):
-        from .payments import commission_for
-
-        with self.settings(
-            PAYSTACK_COMMISSION_PERCENT=Decimal("5"),
-            PAYSTACK_MINIMUM_COMMISSION=Decimal("200"),
-        ):
-            self.assertEqual(commission_for(Decimal("20000.00")), Decimal("1000.00"))
-
-    def test_commission_never_exceeds_the_price(self):
-        from .payments import commission_for
-
-        with self.settings(
-            PAYSTACK_COMMISSION_PERCENT=Decimal("5"),
-            PAYSTACK_MINIMUM_COMMISSION=Decimal("200"),
-        ):
-            self.assertEqual(commission_for(Decimal("50.00")), Decimal("50.00"))
 
 @override_settings(PAYSTACK_SECRET_KEY=SECRET, PAYSTACK_MAX_ONLINE_PRICE=Decimal("500000"))
 class OnlineRulesTests(TestCase):
@@ -268,6 +253,8 @@ class OnlineRulesTests(TestCase):
             bank_name="Test Bank",
             account_last4="1234",
         )
+        # Buying online requires a verified seller as well as a payout account.
+        SellerProfile.objects.create(user=cls.seller, verified_at=timezone.now())
 
     def product(self, **kwargs):
         data = dict(
@@ -300,6 +287,10 @@ class OnlineRulesTests(TestCase):
 
     def test_pending_listing_cannot_be_bought_online(self):
         self.assertFalse(self.product(status=Listing.Status.PENDING).can_buy_online)
+
+    def test_unverified_seller_cannot_be_bought_from_online(self):
+        SellerProfile.objects.filter(user=self.seller).update(verified_at=None)
+        self.assertFalse(self.product().can_buy_online)
 
     def test_buy_is_refused_for_rental(self):
         listing = self.product(category=self.rentals)

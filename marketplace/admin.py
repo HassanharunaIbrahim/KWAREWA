@@ -137,3 +137,4 @@ class FavoriteAdmin(admin.ModelAdmin):
 
 from . import payment_admin  # noqa: F401
 from . import trust_admin  # noqa: F401
+from . import verification_admin  # noqa: F401

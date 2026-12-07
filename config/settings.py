@@ -198,3 +198,7 @@ LOGGING = {
         "level": os.environ.get("DJANGO_LOG_LEVEL", "WARNING"),
     },
 }
+
+# Private folder for identity documents. It sits outside the public /media/ path,
+# and it must never be committed to Git.
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
