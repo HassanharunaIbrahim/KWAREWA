@@ -14,7 +14,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import Order, WebhookEvent
+from .models import Order, SellerDebt, WebhookEvent
 
 PAYSTACK_BASE_URL = "https://api.paystack.co"
 REQUEST_TIMEOUT_SECONDS = 15
@@ -182,3 +182,63 @@ def cancel_stale_orders():
     return Order.objects.filter(
         status=Order.Status.PENDING, created_at__lt=cutoff
     ).update(status=Order.Status.CANCELLED, updated_at=timezone.now())
+
+REFUND_PROCESSED = "processed"
+
+
+def refund_order(order, actor):
+    """Refund a paid online sale in full, then record what the seller owes KWAREWA.
+
+    Paystack is called first. If it refuses, nothing is recorded. Each refund has a unique reference, so a
+    repeated attempt is refused by Paystack rather than refunding the buyer twice. The seller owes the sale
+    amount minus KWAREWA's commission. After repayment, KWAREWA is left even, and the seller carries the
+    Paystack fee they already paid.
+    """
+    if order.status != Order.Status.PAID:
+        raise ValueError("Only paid orders can be refunded.")
+    if order.refund_reference:
+        raise ValueError("This order has already been refunded.")
+    if order.paystack_transaction_id is None:
+        raise ValueError("This order has no Paystack transaction to refund.")
+
+    reference = f"RF-{order.reference}"
+    _request(
+        "POST",
+        "/refund",
+        {
+            "transaction": order.paystack_transaction_id,
+            "amount": order.amount_kobo,
+            "reference": reference,
+            "merchant_note": f"Refund for {order.reference} approved by {actor.username}",
+        },
+    )
+
+    with transaction.atomic():
+        locked = Order.objects.select_for_update().get(pk=order.pk)
+        locked.refund_reference = reference
+        locked.refund_status = "pending"
+        locked.save(update_fields=["refund_reference", "refund_status", "updated_at"])
+        SellerDebt.objects.create(
+            seller=locked.seller,
+            order=locked,
+            amount=locked.amount - locked.commission,
+            recorded_by=actor,
+        )
+    return locked
+
+
+def check_refund_status(order):
+    """Ask Paystack for the current status of a refund and store it. Returns the stored status."""
+    if not order.refund_reference:
+        raise ValueError("This order has no refund to check.")
+    data = _request("GET", "/refund/" + urllib.parse.quote(order.refund_reference, safe=""))
+    status = str(data.get("status", "")).lower()
+    if status == REFUND_PROCESSED:
+        order.refund_status = REFUND_PROCESSED
+        order.refunded_at = timezone.now()
+    elif status == "failed":
+        order.refund_status = "failed"
+    else:
+        order.refund_status = "pending"
+    order.save(update_fields=["refund_status", "refunded_at", "updated_at"])
+    return order.refund_status

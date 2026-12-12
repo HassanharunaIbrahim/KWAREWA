@@ -27,6 +27,7 @@ urlpatterns = [
     path("payments/callback/", payment_views.payment_callback, name="payment_callback"),
     path("payments/webhook/", payment_views.paystack_webhook, name="paystack_webhook"),
     path("payouts/setup/", payment_views.payout_setup, name="payout_setup"),
+    path("payouts/accept-terms/", payment_views.accept_terms, name="payout_accept_terms"),
     # Orders
     path("orders/", order_views.my_orders, name="my_orders"),
     path("sales/", order_views.sales, name="sales"),

@@ -19,6 +19,35 @@
             </fieldset>
         </form>
 
+
+        <!-- KWAREWA AI Search -->
+        <form class="search ai-search" method="post" action="{% url 'ai_search' %}">
+            {% csrf_token %}
+
+            <label for="ai-message">
+                Search with KWAREWA AI
+            </label>
+
+            <input
+                id="ai-message"
+                type="search"
+                name="message"
+                maxlength="300"
+                required
+                placeholder="English: Find a used Samsung phone under ₦200,000 in Zaria | Hausa: Ina neman waya Samsung..."
+            >
+
+            <button type="submit">
+                AI Search
+            </button>
+
+            <p class="search-hint">
+                Understands English and Hausa. Describe what you need naturally.
+            </p>
+        </form>
+        <!-- End KWAREWA AI Search -->
+
+
         <div class="popular">
             <span>Popular:</span>
             <a href="/?q=mechanic">Mechanics</a>
@@ -59,6 +88,7 @@
             <form method="get" action="{% url 'home' %}" class="filter-form">
                 <input type="hidden" name="q" value="{{ query }}">
                 <input type="hidden" name="type" value="{{ listing_type }}">
+                <input type="hidden" name="condition" value="{{ selected_condition }}">
 
                 <div class="field">
                     <label for="f-state">State</label>
@@ -83,6 +113,15 @@
                 <div class="field">
                     <label for="f-location">Area or town</label>
                     <input id="f-location" type="text" name="location" value="{{ location }}" placeholder="e.g. Samaru">
+                </div>
+
+                <div class="field">
+                    <label for="f-condition">Condition</label>
+                    <select id="f-condition" name="condition">
+                        <option value="">All conditions</option>
+                        <option value="new" {% if condition == "new" %}selected{% endif %}>New</option>
+                        <option value="used" {% if condition == "used" %}selected{% endif %}>Used</option>
+                    </select>
                 </div>
 
                 <div class="field">

@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Listing, Order, SellerPayout, WebhookEvent
+from .models import CURRENT_TERMS_VERSION, Listing, Order, SellerPayout, WebhookEvent
 from .payments import (
     PaystackError,
     apply_verified_payment,
@@ -237,10 +237,25 @@ def payout_setup(request):
                 bank_name=banks[bank_code][:100],
                 account_last4=account_number[-4:],
                 terms_accepted_at=timezone.now(),
+                terms_version=CURRENT_TERMS_VERSION,
             )
     except IntegrityError:
         messages.info(request, "Your payout account is already set up.")
         return redirect("payout_setup")
 
     messages.success(request, "Online payments are now set up. Buyers can pay for your products through Paystack.")
+    return redirect("payout_setup")
+
+@login_required
+@require_POST
+def accept_terms(request):
+    """A seller accepts the current seller terms. Until they do, online sales stay paused."""
+    payout = get_object_or_404(SellerPayout, user=request.user)
+    if not request.POST.get("accept_terms"):
+        messages.error(request, "Tick the box to accept the updated seller terms.")
+        return redirect("payout_setup")
+    payout.terms_version = CURRENT_TERMS_VERSION
+    payout.terms_accepted_at = timezone.now()
+    payout.save(update_fields=["terms_version", "terms_accepted_at"])
+    messages.success(request, "Thank you. You can sell online again, once any refund balance is repaid.")
     return redirect("payout_setup")

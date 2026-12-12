@@ -59,19 +59,26 @@ def _last_24_hours():
     return timezone.now() - timedelta(days=1)
 
 
+
 def home(request):
     query = request.GET.get("q", "").strip()
     listing_type = request.GET.get("type", "").strip()
     category_slug = request.GET.get("category", "").strip()
     state = request.GET.get("state", "").strip()
     location = request.GET.get("location", "").strip()
+    condition = request.GET.get("condition", "").strip()
     min_price_raw = request.GET.get("min_price", "").strip()
     max_price_raw = request.GET.get("max_price", "").strip()
     sort = request.GET.get("sort", "newest")
+
     if sort not in ORDERINGS:
         sort = "newest"
+
     if state not in NigerianState.values:
         state = ""
+
+    if condition not in ("new", "used"):
+        condition = ""
 
     listings = (
         Listing.objects.filter(status=Listing.Status.ACTIVE)
@@ -99,10 +106,15 @@ def home(request):
     if location:
         listings = listings.filter(location__icontains=location)
 
+    if condition:
+        listings = listings.filter(condition=condition)
+
     min_price = _decimal_or_none(min_price_raw)
     max_price = _decimal_or_none(max_price_raw)
+
     if min_price is not None:
         listings = listings.filter(price__gte=min_price)
+
     if max_price is not None:
         listings = listings.filter(price__lte=max_price)
 
@@ -111,7 +123,7 @@ def home(request):
     paginator = Paginator(listings, PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    # Keep the filters in the "Previous / Next" links.
+    # Keep filters in the Previous / Next links.
     params = request.GET.copy()
     params.pop("page", None)
 
@@ -130,6 +142,7 @@ def home(request):
             "selected_category": category_slug,
             "selected_state": state,
             "location": location,
+            "selected_condition": condition,
             "min_price": min_price_raw,
             "max_price": max_price_raw,
             "sort": sort,
@@ -139,11 +152,13 @@ def home(request):
                 or category_slug
                 or state
                 or location
+                or condition
                 or min_price_raw
                 or max_price_raw
             ),
         },
     )
+
 
 
 def listing_detail(request, listing_id):

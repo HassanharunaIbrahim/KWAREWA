@@ -17,6 +17,8 @@ phone_validator = RegexValidator(
 # Maximum photos per listing. Used by the form and the views.
 MAX_PHOTOS_PER_LISTING = 5
 
+# Current seller terms. When the terms change, raise this value. Every seller must then accept them again.
+CURRENT_TERMS_VERSION = "2026-12-12"
 
 class NigerianState(models.TextChoices):
     ABIA = "abia", "Abia"
@@ -144,9 +146,14 @@ class Listing(models.Model):
             return False
         if not self.category.online_payment_allowed:
             return False
-        payout_ready = SellerPayout.objects.filter(user_id=self.owner_id, is_active=True).exists()
+        payout_ready = SellerPayout.objects.filter(
+            user_id=self.owner_id, is_active=True, terms_version=CURRENT_TERMS_VERSION
+        ).exists()
         verified = SellerProfile.objects.filter(user_id=self.owner_id, verified_at__isnull=False).exists()
-        return payout_ready and verified
+        no_debt = not SellerDebt.objects.filter(
+            seller_id=self.owner_id, status=SellerDebt.Status.OWED
+        ).exists()
+        return payout_ready and verified and no_debt
 
 
 class ListingImage(models.Model):
@@ -334,6 +341,7 @@ class SellerPayout(models.Model):
     account_last4 = models.CharField(max_length=4)
     is_active = models.BooleanField(default=True)
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    terms_version = models.CharField(max_length=20, default=CURRENT_TERMS_VERSION)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -385,6 +393,9 @@ class Order(models.Model):
     confirmed_at = models.DateTimeField(null=True, blank=True)
     problem_reported_at = models.DateTimeField(null=True, blank=True)
     problem_details = models.TextField(blank=True, max_length=1000)
+    refund_reference = models.CharField(max_length=64, blank=True)
+    refund_status = models.CharField(max_length=12, blank=True, default="")
+    refunded_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -443,6 +454,10 @@ class Order(models.Model):
 
     @property
     def fulfilment_label(self):
+        if self.refund_status == "processed":
+            return "Refunded"
+        if self.refund_reference:
+            return "Refund pending"
         if not self.is_paid:
             return self.get_status_display()
         if self.problem_reported_at:
@@ -463,6 +478,8 @@ class OrderEvent(models.Model):
         DELIVERED = "delivered", "Marked as delivered"
         CONFIRMED = "confirmed", "Receipt confirmed"
         PROBLEM_REPORTED = "problem_reported", "Problem reported"
+        REFUND_ISSUED = "refund_issued", "Refund issued"
+        REFUND_CONFIRMED = "refund_confirmed", "Refund confirmed by Paystack"
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="events")
     actor = models.ForeignKey(
@@ -621,3 +638,43 @@ class VerificationRequest(models.Model):
             self.document.delete(save=False)
         self.document = ""
         self.document_deleted_at = timezone.now()
+
+class SellerDebt(models.Model):
+    """Money a seller owes KWAREWA after an online sale was refunded. Online sales pause until it is repaid."""
+
+    class Status(models.TextChoices):
+        OWED = "owed", "Owed"
+        REPAID = "repaid", "Repaid"
+
+    seller = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="debts",
+    )
+    order = models.OneToOneField(
+        Order, on_delete=models.PROTECT, related_name="seller_debt"
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.OWED, db_index=True
+    )
+    repayment_reference = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="The bank transfer reference. Never enter an account number here.",
+    )
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="debts_recorded",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    repaid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.seller.username} owes ₦{self.amount} ({self.get_status_display()})"

@@ -1,4 +1,5 @@
 {% extends "marketplace/base.html" %}
+{% load humanize %}
 
 {% block title %}Get paid online | KWAREWA{% endblock %}
 
@@ -13,15 +14,44 @@
             <li><span>Account ending</span><strong>{{ payout.account_last4 }}</strong></li>
             <li><span>Status</span><strong>{% if payout.is_active %}Active{% else %}Paused{% endif %}</strong></li>
         </ul>
+
+        {% if seller_owed %}
+            <div class="notice">
+                You owe KWAREWA <strong>₦{{ seller_owed|floatformat:"-2"|intcomma }}</strong> from refunded sales.
+                Online sales are paused until you repay it by bank transfer. Send us a message with your transfer reference.
+            </div>
+        {% endif %}
+
+        {% if payout.terms_version != current_terms_version %}
+            <div class="notice">
+                Our seller terms have been updated. Read them below and accept to keep selling online.
+            </div>
+            <form method="post" action="{% url 'payout_accept_terms' %}" class="form-card">
+                {% csrf_token %}
+                <p>
+                    KWAREWA charges {{ commission_percent }}% of each online sale, with a minimum of
+                    ₦{{ minimum_commission|floatformat:0|intcomma }} per order. Paystack's processing fee is deducted from
+                    your payout. If a sale is refunded, you repay the sale amount minus KWAREWA's commission by bank
+                    transfer, and your online sales pause until the balance is cleared.
+                </p>
+                <label class="checkbox-row">
+                    <input type="checkbox" name="accept_terms" value="yes">
+                    I accept the updated seller terms.
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn">Accept the updated terms</button>
+                </div>
+            </form>
+        {% endif %}
+
         {% if not payout.is_active %}
             <p>Your online payments are paused. Please <a href="{% url 'contact' %}">send us a message</a> for help.</p>
         {% endif %}
     {% else %}
         <p>
             Buyers can pay for your products through Paystack, and the money goes directly to your bank account.
-            KWAREWA charges a commission of {{ commission_percent }}% of each online sale, with a minimum of
-            ₦{{ minimum_commission|floatformat:0 }} per order. Paystack's processing fee is deducted from your payout.
-            Current fees are on Paystack's pricing page.
+            KWAREWA charges {{ commission_percent }}% of each online sale, with a minimum of
+            ₦{{ minimum_commission|floatformat:0|intcomma }} per order. Paystack's processing fee is deducted from your payout.
         </p>
 
         <form method="post" class="form">
@@ -41,9 +71,10 @@
                 </label>
                 <label class="checkbox-row">
                     <input type="checkbox" name="accept_terms" value="yes">
-                    I agree to the seller terms: a commission of {{ commission_percent }}% of each online sale
-                    (minimum ₦{{ minimum_commission|floatformat:0 }}), Paystack's processing fee deducted from my payout,
-                    and refunds handled case by case under the Marketplace rules.
+                    I agree to the seller terms: KWAREWA charges {{ commission_percent }}% of each online sale
+                    (minimum ₦{{ minimum_commission|floatformat:0|intcomma }}), Paystack's processing fee is deducted from my
+                    payout, and if a sale is refunded I repay the sale amount minus KWAREWA's commission by bank transfer.
+                    My online sales pause until any balance is repaid.
                 </label>
 
                 <div class="form-actions">
@@ -74,7 +105,8 @@
         </form>
 
         <p class="small-note">
-            The account must be in your own name. Your full account number is not stored on KWAREWA. Only the bank name and the last four digits are kept.
+            The account must be in your own name. Your full account number is not stored on KWAREWA.
+            Only the bank name and the last four digits are kept.
         </p>
     {% endif %}
 </div>

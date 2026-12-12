@@ -22,6 +22,10 @@
         {% if not user.seller_profile.is_verified %}
             <br><strong>Not verified yet.</strong> <a href="{% url 'get_verified' %}">Get verified</a>.
         {% endif %}
+        {% if seller_owed %}
+            <br><strong>Refund balance owed: ₦{{ seller_owed|floatformat:"-2" }}.</strong>
+            Online sales are paused until it is repaid.
+        {% endif %}
     </div>
 
     <div class="my-list">
@@ -46,10 +50,14 @@
                             Add a price and a condition to allow online payment.
                         {% elif not listing.category.online_payment_allowed %}
                             This category cannot be paid for online.
+                        {% elif seller_owed %}
+                            Buy online: paused until your refund balance is repaid.
                         {% elif not user.payout_account.is_active %}
                             Buy online: waiting for payout setup.
                         {% elif not user.seller_profile.is_verified %}
                             Buy online: waiting for verification.
+                        {% elif user.payout_account.terms_version != current_terms_version %}
+                            Buy online: accept the updated seller terms.
                         {% else %}
                             Buy online: not available (over the online limit).
                         {% endif %}
