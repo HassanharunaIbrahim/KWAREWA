@@ -70,14 +70,11 @@ def home(request):
     min_price_raw = request.GET.get("min_price", "").strip()
     max_price_raw = request.GET.get("max_price", "").strip()
     sort = request.GET.get("sort", "newest")
-
     if sort not in ORDERINGS:
         sort = "newest"
-
     if state not in NigerianState.values:
         state = ""
-
-    if condition not in ("new", "used"):
+    if condition not in Listing.Condition.values:
         condition = ""
 
     listings = (
@@ -97,6 +94,9 @@ def home(request):
     if listing_type in Listing.ListingType.values:
         listings = listings.filter(listing_type=listing_type)
 
+    if condition:
+        listings = listings.filter(condition=condition)
+
     if category_slug:
         listings = listings.filter(category__slug=category_slug)
 
@@ -106,15 +106,10 @@ def home(request):
     if location:
         listings = listings.filter(location__icontains=location)
 
-    if condition:
-        listings = listings.filter(condition=condition)
-
     min_price = _decimal_or_none(min_price_raw)
     max_price = _decimal_or_none(max_price_raw)
-
     if min_price is not None:
         listings = listings.filter(price__gte=min_price)
-
     if max_price is not None:
         listings = listings.filter(price__lte=max_price)
 
@@ -123,7 +118,7 @@ def home(request):
     paginator = Paginator(listings, PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    # Keep filters in the Previous / Next links.
+    # Keep the filters in the "Previous / Next" links.
     params = request.GET.copy()
     params.pop("page", None)
 
@@ -142,7 +137,7 @@ def home(request):
             "selected_category": category_slug,
             "selected_state": state,
             "location": location,
-            "selected_condition": condition,
+            "condition": condition,
             "min_price": min_price_raw,
             "max_price": max_price_raw,
             "sort": sort,
@@ -158,7 +153,6 @@ def home(request):
             ),
         },
     )
-
 
 
 def listing_detail(request, listing_id):

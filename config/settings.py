@@ -182,6 +182,9 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "KWAREWA <noreply@loca
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "").strip()
 
+# AI search is off unless this is set to True. Tests turn it on automatically.
+AI_SEARCH_ENABLED = env_bool("AI_SEARCH_ENABLED", "test" in sys.argv)
+
 
 # Payments (Paystack). Keys come from environment variables, never from code.
 # Use sk_test_ keys until the legal review is complete.

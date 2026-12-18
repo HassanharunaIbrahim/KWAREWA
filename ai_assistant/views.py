@@ -1,8 +1,8 @@
-
 import logging
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import DatabaseError
 from django.shortcuts import redirect
@@ -26,6 +26,14 @@ MAX_PRICE = Decimal("9999999999.99")
 
 @require_POST
 def ai_search(request):
+    # The search is off unless it is switched on in settings. Nothing is sent to OpenAI while it is off.
+    if not settings.AI_SEARCH_ENABLED:
+        messages.error(
+            request,
+            "AI search is not available right now. Please use the normal search."
+        )
+        return redirect("home")
+
     user_text = request.POST.get("message", "").strip()
 
     if not user_text:

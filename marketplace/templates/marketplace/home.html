@@ -19,8 +19,8 @@
             </fieldset>
         </form>
 
-
-        <!-- KWAREWA AI Search -->
+        {% if ai_search_enabled %}
+        <!-- KWAREWA AI Search: shown only when switched on and a key is set -->
         <form class="search ai-search" method="post" action="{% url 'ai_search' %}">
             {% csrf_token %}
 
@@ -46,7 +46,7 @@
             </p>
         </form>
         <!-- End KWAREWA AI Search -->
-
+        {% endif %}
 
         <div class="popular">
             <span>Popular:</span>
@@ -83,12 +83,11 @@
             {% if paginator.count %}<span class="count">{{ paginator.count }} found</span>{% endif %}
         </div>
 
-        <details class="filters" {% if selected_state or selected_category or location or min_price or max_price or sort != "newest" %}open{% endif %}>
+        <details class="filters" {% if selected_state or selected_category or location or condition or min_price or max_price or sort != "newest" %}open{% endif %}>
             <summary>Filters and sorting</summary>
             <form method="get" action="{% url 'home' %}" class="filter-form">
                 <input type="hidden" name="q" value="{{ query }}">
                 <input type="hidden" name="type" value="{{ listing_type }}">
-                <input type="hidden" name="condition" value="{{ selected_condition }}">
 
                 <div class="field">
                     <label for="f-state">State</label>

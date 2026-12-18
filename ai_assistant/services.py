@@ -1,11 +1,15 @@
 
 from django.conf import settings
+from django.dispatch.dispatcher import logger
 
 from openai import OpenAI, OpenAIError
 
 from marketplace.models import Category, NigerianState
 
 from .schemas import SearchIntent
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class SearchConfigurationError(Exception):
@@ -136,3 +140,13 @@ Only return the structured search information.
         raise SearchInterpretationError(
             "The AI search service is temporarily unavailable."
         ) from exc
+    except Exception:
+        logger.exception("Unexpected error in KWAREWA AI search.")
+        raise SearchInterpretationError(
+            "We could not understand your search. Please try again."
+        )
+    except Exception:
+        logger.exception("Unexpected error in KWAREWA AI search.")
+        raise SearchInterpretationError(
+            "We could not understand your search. Please try again."
+        )
